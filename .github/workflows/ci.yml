@@ -12,37 +12,27 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. 拉取仓库代码到 CI 机器
+      # 1. 拉取仓库代码
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # 2. 安装 g++ 编译器（gtest 源码随仓库一起编译，不依赖系统 gtest 库）
+      # 2. 安装 g++ 编译器（gtest 用仓库自带源码编译，不依赖系统 gtest 库）
       - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y g++
 
-      # 3. 用仓库内 gtest 源码编译静态库
-      - name: Build gtest static library
+      # 3. 编译被测源码、gtest 源码与测试用例，一次性链接成可执行文件
+      - name: Build and run tests
         run: |
-          mkdir -p build/lib
-          g++ -std=c++11 -O2 -Wall -c \
-            thirdparty/gtest-src/googletest/src/gtest-all.cc \
-            -I thirdparty/gtest-src/googletest/include \
-            -I thirdparty/gtest-src/googletest \
-            -o build/lib/gtest-all.o
-          ar rcs build/lib/libgtest.a build/lib/gtest-all.o
-
-      # 4. 编译被测源码与测试用例
-      - name: Build test program
-        run: |
+          mkdir -p build
           g++ -std=c++11 -O2 -Wall \
             src/Calculator.cpp src/StringUtil.cpp \
             test/main.cpp test/CalculatorTest.cpp test/StringUtilTest.cpp \
-            -I src -I thirdparty/gtest-src/googletest/include \
-            -L build/lib -lgtest -lpthread \
+            thirdparty/gtest-src/googletest/src/gtest-all.cc \
+            -I src \
+            -I thirdparty/gtest-src/googletest/include \
+            -I thirdparty/gtest-src/googletest \
+            -lpthread \
             -o build/gtest-demo
-
-      # 5. 运行 gtest 全部用例
-      - name: Run tests
-        run: ./build/gtest-demo
+          ./build/gtest-demo
