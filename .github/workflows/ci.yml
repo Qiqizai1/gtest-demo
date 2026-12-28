@@ -16,23 +16,33 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # 2. 安装 g++ 编译器和 Google Test 开发库
+      # 2. 安装 g++ 编译器（gtest 源码随仓库一起编译，不依赖系统 gtest 库）
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ libgtest-dev cmake
+          sudo apt-get install -y g++
 
-      # 3. 编译被测源码与测试用例（与本地 gtest 工程对应）
+      # 3. 用仓库内 gtest 源码编译静态库
+      - name: Build gtest static library
+        run: |
+          mkdir -p build/lib
+          g++ -std=c++11 -O2 -Wall -c \
+            thirdparty/gtest-src/googletest/src/gtest-all.cc \
+            -I thirdparty/gtest-src/googletest/include \
+            -I thirdparty/gtest-src/googletest \
+            -o build/lib/gtest-all.o
+          ar rcs build/lib/libgtest.a build/lib/gtest-all.o
+
+      # 4. 编译被测源码与测试用例
       - name: Build test program
         run: |
           g++ -std=c++11 -O2 -Wall \
             src/Calculator.cpp src/StringUtil.cpp \
             test/main.cpp test/CalculatorTest.cpp test/StringUtilTest.cpp \
             -I src -I thirdparty/gtest-src/googletest/include \
-            -lgtest -lpthread \
-            -o build/gtest-demo.exe
-        # Ubuntu 的 gtest 已系统安装，直接链接 -lgtest；本地 thirdparty 仅用于离线编译
+            -L build/lib -lgtest -lpthread \
+            -o build/gtest-demo
 
-      # 4. 运行 gtest 全部用例
+      # 5. 运行 gtest 全部用例
       - name: Run tests
-        run: ./build/gtest-demo.exe
+        run: ./build/gtest-demo
