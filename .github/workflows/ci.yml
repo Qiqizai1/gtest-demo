@@ -1,0 +1,38 @@
+name: CI
+
+# 在推送到 main 或发起 Pull Request 时自动触发
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. 拉取仓库代码到 CI 机器
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2. 安装 g++ 编译器和 Google Test 开发库
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ libgtest-dev cmake
+
+      # 3. 编译被测源码与测试用例（与本地 gtest 工程对应）
+      - name: Build test program
+        run: |
+          g++ -std=c++11 -O2 -Wall \
+            src/Calculator.cpp src/StringUtil.cpp \
+            test/main.cpp test/CalculatorTest.cpp test/StringUtilTest.cpp \
+            -I src -I thirdparty/gtest-src/googletest/include \
+            -lgtest -lpthread \
+            -o build/gtest-demo.exe
+        # Ubuntu 的 gtest 已系统安装，直接链接 -lgtest；本地 thirdparty 仅用于离线编译
+
+      # 4. 运行 gtest 全部用例
+      - name: Run tests
+        run: ./build/gtest-demo.exe
